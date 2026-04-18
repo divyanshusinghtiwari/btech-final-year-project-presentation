@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Content Engine - Creator Dashboard v3.0 | Divyanshu Tiwari</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #06060e;
+    --bg-card: rgba(12, 14, 28, 0.7);
+    --fg: #e8eaf0;
+    --muted: #6b7194;
+    --accent: #00f0ff;
+    --accent2: #00ff88;
+    --accent3: #ffaa00;
+    --border: rgba(0, 240, 255, 0.12);
+    --glow-cyan: 0 0 30px rgba(0, 240, 255, 0.3), 0 0 60px rgba(0, 240, 255, 0.1);
+    --glow-green: 0 0 30px rgba(0, 255, 136, 0.3), 0 0 60px rgba(0, 255, 136, 0.1);
+    --glow-amber: 0 0 30px rgba(255, 170, 0, 0.3), 0 0 60px rgba(255, 170, 0, 0.1);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Space Grotesk', sans-serif;
+  }
+
+  #neural-bg {
+    position: fixed; inset: 0; z-index: 0;
+    pointer-events: none;
+  }
+
+  .gradient-orb {
+    position: fixed; border-radius: 50%; filter: blur(120px);
+    pointer-events: none; z-index: 0;
+  }
+  .orb-1 { width: 500px; height: 500px; background: rgba(0,240,255,0.07); top: -10%; left: -5%; animation: orbFloat1 12s ease-in-out infinite; }
+  .orb-2 { width: 400px; height: 400px; background: rgba(0,255,136,0.05); bottom: -10%; right: -5%; animation: orbFloat2 15s ease-in-out infinite; }
+  .orb-3 { width: 300px; height: 300px; background: rgba(255,170,0,0.04); top: 50%; left: 50%; transform: translate(-50%,-50%); animation: orbFloat3 10s ease-in-out infinite; }
+
+  @keyframes orbFloat1 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(40px,30px)} }
+  @keyframes orbFloat2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-30px,-40px)} }
+  @keyframes orbFloat3 { 0%,100%{transform:translate(-50%,-50%) scale(1)} 50%{transform:translate(-50%,-50%) scale(1.3)} }
+
+  .presentation {
+    position: relative; z-index: 1;
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+  }
+
+  .top-bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 32px;
+    background: rgba(6,6,14,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+  .top-bar .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px; font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 2px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .top-bar .logo i { font-size: 16px; }
+  .top-bar .presenter-mini {
+    font-size: 12px; color: var(--muted);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .top-bar .presenter-mini span { color: var(--fg); font-weight: 600; }
+  .top-bar .slide-counter {
+    font-size: 13px; color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .top-bar .slide-counter span { color: var(--accent); font-weight: 700; }
+  .progress-track {
+    position: fixed; top: 47px; left: 0; right: 0; height: 2px;
+    background: rgba(255,255,255,0.04); z-index: 100;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+    box-shadow: 0 0 12px rgba(0,240,255,0.4);
+  }
+
+  .slides-wrapper {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    margin-top: 49px;
+  }
+
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 60px 80px;
+    opacity: 0;
+    transform: translateX(60px);
+    transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .slide.active {
+    opacity: 1; transform: translateX(0);
+    pointer-events: all;
+  }
+  .slide.exit-left {
+    opacity: 0; transform: translateX(-60px);
+  }
+
+  .slide-inner {
+    max-width: 1200px; width: 100%;
+  }
+
+  .slide-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(26px, 3.2vw, 44px);
+    font-weight: 900;
+    line-height: 1.2;
+    margin-bottom: 28px;
+    background: linear-gradient(135deg, var(--fg) 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .slide-subtitle {
+    font-size: clamp(15px, 1.6vw, 20px);
+    color: var(--muted);
+    font-weight: 300;
+    margin-bottom: 36px;
+    line-height: 1.6;
+  }
+
+  .neon-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    backdrop-filter: blur(12px);
+    transition: all 0.35s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .neon-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+  .neon-card:hover {
+    border-color: rgba(0,240,255,0.3);
+    transform: translateY(-4px);
+    box-shadow: var(--glow-cyan);
+  }
+
+  .bullet-list { list-style: none; display: flex; flex-direction: column; gap: 16px; }
+  .bullet-list li {
+    display: flex; align-items: flex-start; gap: 14px;
+    font-size: clamp(13px, 1.2vw, 16px);
+    line-height: 1.7;
+    color: rgba(232,234,240,0.85);
+  }
+  .bullet-list li .bullet-icon {
+    flex-shrink: 0;
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .bullet-cyan .bullet-icon { background: rgba(0,240,255,0.12); color: var(--accent); }
+  .bullet-green .bullet-icon { background: rgba(0,255,136,0.12); color: var(--accent2); }
+  .bullet-amber .bullet-icon { background: rgba(255,170,0,0.12); color: var(--accent3); }
+  .bullet-red .bullet-icon { background: rgba(255,60,60,0.12); color: #ff4444; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+
+  /* Slide 1 Hero */
+  .hero-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(34px, 4.8vw, 68px);
+    font-weight: 900;
+    line-height: 1.1;
+    margin-bottom: 22px;
+  }
+  .hero-title .line1 { display: block; color: var(--fg); }
+  .hero-title .line2 {
+    display: block;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 50%, var(--accent3) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    background-size: 200% 200%;
+    animation: gradientShift 4s ease-in-out infinite;
+  }
+  @keyframes gradientShift {
+    0%,100%{background-position:0% 50%} 50%{background-position:100% 50%}
+  }
+
+  .hero-3d-icon {
+    width: 240px; height: 240px;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .hero-3d-icon .ring {
+    position: absolute; border-radius: 50%;
+    border: 1px solid;
+    animation: ringRotate 8s linear infinite;
+  }
+  .hero-3d-icon .ring:nth-child(1) { width: 100%; height: 100%; border-color: rgba(0,240,255,0.2); animation-duration: 10s; }
+  .hero-3d-icon .ring:nth-child(2) { width: 80%; height: 80%; border-color: rgba(0,255,136,0.2); animation-duration: 7s; animation-direction: reverse; }
+  .hero-3d-icon .ring:nth-child(3) { width: 60%; height: 60%; border-color: rgba(255,170,0,0.15); animation-duration: 5s; }
+  @keyframes ringRotate { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+
+  .hero-3d-icon .core {
+    width: 76px; height: 76px;
+    background: radial-gradient(circle, rgba(0,240,255,0.3), transparent);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 34px; color: var(--accent);
+    box-shadow: var(--glow-cyan);
+    animation: corePulse 3s ease-in-out infinite;
+  }
+  @keyframes corePulse {
+    0%,100%{transform:scale(1);box-shadow:var(--glow-cyan)}
+    50%{transform:scale(1.1);box-shadow:0 0 50px rgba(0,240,255,0.5),0 0 100px rgba(0,240,255,0.2)}
+  }
+
+  .hero-tag {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 18px;
+    background: rgba(0,240,255,0.08);
+    border: 1px solid rgba(0,240,255,0.2);
+    border-radius: 100px;
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 600;
+    margin-bottom: 24px;
+    animation: tagPulse 2s ease-in-out infinite;
+  }
+  @keyframes tagPulse {
+    0%,100%{box-shadow:0 0 0 0 rgba(0,240,255,0.2)} 50%{box-shadow:0 0 0 8px rgba(0,240,255,0)}
+  }
+
+  .hero-meta {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 28px;
+    margin-top: 28px; padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+  .hero-meta-item { display: flex; flex-direction: column; gap: 3px; }
+  .hero-meta-item .label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; }
+  .hero-meta-item .value { font-size: 14px; color: var(--fg); font-weight: 600; }
+  .hero-meta-item .value a {
+    color: var(--accent); text-decoration: none; transition: color 0.2s;
+  }
+  .hero-meta-item .value a:hover { color: var(--accent2); text-decoration: underline; }
+
+  /* Flowchart */
+  .flowchart {
+    display: flex; align-items: center; justify-content: center;
+    gap: 0; flex-wrap: wrap;
+    margin-top: 24px;
+  }
+  .flow-node {
+    padding: 16px 22px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    text-align: center;
+    min-width: 130px;
+    backdrop-filter: blur(8px);
+    transition: all 0.3s ease;
+  }
+  .flow-node:hover { border-color: var(--accent); box-shadow: var(--glow-cyan); transform: translateY(-2px); }
+  .flow-node .fn-icon { font-size: 22px; margin-bottom: 8px; }
+  .flow-node .fn-label { font-size: 13px; font-weight: 600; color: var(--fg); }
+  .flow-node .fn-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .flow-arrow {
+    font-size: 18px; color: var(--accent); padding: 0 10px;
+    animation: arrowPulse 1.5s ease-in-out infinite;
+  }
+  @keyframes arrowPulse { 0%,100%{opacity:0.4} 50%{opacity:1} }
+
+  /* Feature Cards */
+  .feature-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px 18px;
+    text-align: center;
+    backdrop-filter: blur(8px);
+    transition: all 0.35s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .feature-card::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent2), transparent);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .feature-card:hover::after { opacity: 1; }
+  .feature-card:hover { transform: translateY(-6px); border-color: rgba(0,255,136,0.3); box-shadow: var(--glow-green); }
+  .feature-card .fc-icon {
+    width: 50px; height: 50px;
+    margin: 0 auto 12px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 14px; font-size: 20px;
+  }
+  .fc-cyan { background: rgba(0,240,255,0.1); color: var(--accent); }
+  .fc-green { background: rgba(0,255,136,0.1); color: var(--accent2); }
+  .fc-amber { background: rgba(255,170,0,0.1); color: var(--accent3); }
+  .fc-red { background: rgba(255,80,80,0.1); color: #ff5555; }
+  .fc-pink { background: rgba(255,100,200,0.1); color: #ff66cc; }
+  .fc-purple { background: rgba(160,100,255,0.1); color: #aa66ff; }
+  .fc-teal { background: rgba(0,200,180,0.1); color: #00ccb4; }
+  .fc-orange { background: rgba(255,140,50,0.1); color: #ff8c32; }
+  .feature-card .fc-title { font-size: 13px; font-weight: 700; color: var(--fg); margin-bottom: 6px; }
+  .feature-card .fc-desc { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+  /* Steps */
+  .step-row {
+    display: flex; align-items: center; gap: 18px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+    transition: all 0.3s ease;
+  }
+  .step-row:last-child { border-bottom: none; }
+  .step-row:hover { padding-left: 12px; }
+  .step-num {
+    flex-shrink: 0;
+    width: 42px; height: 42px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 12px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 15px; font-weight: 900;
+    color: var(--bg);
+  }
+  .sn-1 { background: var(--accent); box-shadow: var(--glow-cyan); }
+  .sn-2 { background: var(--accent2); box-shadow: var(--glow-green); }
+  .sn-3 { background: var(--accent3); box-shadow: var(--glow-amber); }
+  .sn-4 { background: #ff5555; box-shadow: 0 0 30px rgba(255,85,85,0.3); }
+  .sn-5 { background: #ff66cc; box-shadow: 0 0 30px rgba(255,102,204,0.3); }
+  .step-content .step-label { font-size: 14px; font-weight: 700; color: var(--fg); margin-bottom: 2px; }
+  .step-content .step-desc { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  /* VS Layout */
+  .vs-container { display: flex; gap: 28px; align-items: stretch; }
+  .vs-side { flex: 1; }
+  .vs-side-title {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 16px; border-radius: 8px;
+    font-size: 12px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1.5px;
+    margin-bottom: 18px;
+  }
+  .vs-problem { background: rgba(255,60,60,0.1); color: #ff5555; border: 1px solid rgba(255,60,60,0.2); }
+  .vs-solution { background: rgba(0,255,136,0.1); color: var(--accent2); border: 1px solid rgba(0,255,136,0.2); }
+  .vs-divider { display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .vs-badge {
+    width: 52px; height: 52px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid var(--border);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px; font-weight: 900;
+    color: var(--accent3);
+  }
+
+  /* UX Grid */
+  .ux-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: auto auto;
+    gap: 14px;
+  }
+  .ux-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+    backdrop-filter: blur(8px);
+    transition: all 0.35s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .ux-card:hover { border-color: rgba(0,240,255,0.3); transform: translateY(-3px); box-shadow: var(--glow-cyan); }
+  .ux-card.span-2 { grid-column: span 2; }
+  .ux-card .ux-icon { font-size: 26px; margin-bottom: 12px; }
+  .ux-card .ux-title { font-size: 14px; font-weight: 700; color: var(--fg); margin-bottom: 6px; }
+  .ux-card .ux-desc { font-size: 11px; color: var(--muted); line-height: 1.6; }
+
+  /* Roadmap */
+  .roadmap-item { display: flex; gap: 18px; padding: 18px 0; position: relative; }
+  .roadmap-item:not(:last-child)::before {
+    content: ''; position: absolute;
+    left: 19px; top: 52px; bottom: -4px;
+    width: 2px;
+    background: linear-gradient(to bottom, var(--accent), transparent);
+  }
+  .roadmap-dot {
+    flex-shrink: 0;
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+  }
+  .rd-1 { background: rgba(0,240,255,0.12); color: var(--accent); border: 1px solid rgba(0,240,255,0.3); }
+  .rd-2 { background: rgba(0,255,136,0.12); color: var(--accent2); border: 1px solid rgba(0,255,136,0.3); }
+  .rd-3 { background: rgba(255,170,0,0.12); color: var(--accent3); border: 1px solid rgba(255,170,0,0.3); }
+  .rd-4 { background: rgba(255,102,204,0.12); color: #ff66cc; border: 1px solid rgba(255,102,204,0.3); }
+  .roadmap-content .rc-title { font-size: 15px; font-weight: 700; color: var(--fg); margin-bottom: 3px; }
+  .roadmap-content .rc-desc { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  /* Conclusion */
+  .conclusion-box {
+    text-align: center;
+    padding: 44px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    backdrop-filter: blur(12px);
+    position: relative;
+    overflow: hidden;
+  }
+  .conclusion-box::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+  }
+  .conclusion-box .cb-icon { font-size: 44px; color: var(--accent); margin-bottom: 20px; }
+  .conclusion-box .cb-text {
+    font-size: clamp(14px, 1.3vw, 17px);
+    color: rgba(232,234,240,0.8);
+    line-height: 1.8;
+    max-width: 680px;
+    margin: 0 auto 28px;
+  }
+  .conclusion-box .cb-thanks {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(20px, 2.5vw, 34px);
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 10px;
+  }
+  .conclusion-box .cb-qa {
+    font-size: 16px; color: var(--accent3); font-weight: 600;
+    animation: qaPulse 2s ease-in-out infinite;
+  }
+  @keyframes qaPulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+  /* Presenter Card */
+  .presenter-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px;
+    backdrop-filter: blur(12px);
+    display: flex; gap: 28px; align-items: center;
+    position: relative; overflow: hidden;
+  }
+  .presenter-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+  .presenter-avatar {
+    width: 90px; height: 90px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(0,240,255,0.15), rgba(0,255,136,0.15));
+    border: 2px solid rgba(0,240,255,0.3);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 32px; font-weight: 900;
+    color: var(--accent);
+    flex-shrink: 0;
+    box-shadow: var(--glow-cyan);
+  }
+  .presenter-info { flex: 1; }
+  .presenter-info .pi-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(18px, 2vw, 26px);
+    font-weight: 900; color: var(--fg);
+    margin-bottom: 4px;
+  }
+  .presenter-info .pi-role {
+    font-size: 14px; color: var(--accent); font-weight: 600;
+    margin-bottom: 12px;
+  }
+  .presenter-info .pi-details {
+    display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
+  }
+  .pi-detail-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px; color: var(--muted);
+  }
+  .pi-detail-tag i { font-size: 12px; color: var(--accent); }
+  .presenter-info .pi-links { display: flex; gap: 12px; }
+  .pi-link-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 18px;
+    border-radius: 10px;
+    font-size: 13px; font-weight: 600;
+    text-decoration: none;
+    transition: all 0.3s ease;
+    border: 1px solid;
+  }
+  .pi-linkedin {
+    background: rgba(10,102,194,0.12);
+    border-color: rgba(10,102,194,0.3);
+    color: #4da3ff;
+  }
+  .pi-linkedin:hover { background: rgba(10,102,194,0.25); box-shadow: 0 0 20px rgba(10,102,194,0.3); transform: translateY(-2px); }
+  .pi-github {
+    background: rgba(255,255,255,0.06);
+    border-color: rgba(255,255,255,0.15);
+    color: var(--fg);
+  }
+  .pi-github:hover { background: rgba(255,255,255,0.12); box-shadow: 0 0 20px rgba(255,255,255,0.1); transform: translateY(-2px); }
+
+  .tech-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 14px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12px; color: var(--fg); font-weight: 500;
+    transition: all 0.25s ease;
+  }
+  .tech-badge:hover { border-color: var(--accent); background: rgba(0,240,255,0.06); }
+  .tech-badge i { font-size: 14px; }
+
+  /* Nav */
+  .nav-controls {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    z-index: 100;
+    display: flex; align-items: center; gap: 16px;
+    padding: 10px 20px;
+    background: rgba(6,6,14,0.9);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+  }
+  .nav-btn {
+    width: 42px; height: 42px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.25s ease;
+  }
+  .nav-btn:hover { background: rgba(0,240,255,0.12); border-color: var(--accent); color: var(--accent); }
+  .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .nav-btn:disabled:hover { background: rgba(255,255,255,0.04); border-color: var(--border); color: var(--fg); }
+  .nav-dots { display: flex; gap: 8px; }
+  .nav-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    cursor: pointer; transition: all 0.3s ease; border: none;
+  }
+  .nav-dot.active {
+    background: var(--accent); width: 28px;
+    border-radius: 4px;
+    box-shadow: 0 0 12px rgba(0,240,255,0.5);
+  }
+  .nav-dot:hover:not(.active) { background: rgba(255,255,255,0.3); }
+
+  .key-hint {
+    position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%);
+    z-index: 99;
+    font-size: 11px; color: var(--muted);
+    display: flex; gap: 16px; align-items: center;
+    opacity: 0.6;
+  }
+  .key-hint kbd {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 2px 8px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: inherit; font-size: 11px; color: var(--fg);
+  }
+
+  /* Slide Animations */
+  .slide.active .anim-up { animation: animUp 0.6s ease forwards; }
+  .slide.active .anim-up-d1 { animation-delay: 0.1s; }
+  .slide.active .anim-up-d2 { animation-delay: 0.2s; }
+  .slide.active .anim-up-d3 { animation-delay: 0.3s; }
+  .slide.active .anim-up-d4 { animation-delay: 0.4s; }
+  .slide.active .anim-up-d5 { animation-delay: 0.5s; }
+  .slide.active .anim-up-d6 { animation-delay: 0.6s; }
+  .slide.active .anim-up-d7 { animation-delay: 0.7s; }
+  .slide.active .anim-up-d8 { animation-delay: 0.8s; }
+  .anim-up { opacity: 0; transform: translateY(24px); }
+  @keyframes animUp { to { opacity: 1; transform: translateY(0); } }
+
+  @media (max-width: 900px) {
+    .slide { padding: 40px 24px; }
+    .grid-2, .vs-container { grid-template-columns: 1fr; flex-direction: column; }
+    .vs-divider { display: none; }
+    .grid-3 { grid-template-columns: 1fr 1fr; }
+    .grid-4 { grid-template-columns: 1fr 1fr; }
+    .ux-grid { grid-template-columns: 1fr 1fr; }
+    .ux-card.span-2 { grid-column: span 1; }
+    .hero-3d-icon { width: 160px; height: 160px; }
+    .hero-3d-icon .core { width: 50px; height: 50px; font-size: 22px; }
+    .hero-meta { grid-template-columns: 1fr; }
+    .flowchart { flex-direction: column; }
+    .flow-arrow { transform: rotate(90deg); }
+    .presenter-card { flex-direction: column; text-align: center; }
+    .presenter-info .pi-details { justify-content: center; }
+    .presenter-info .pi-links { justify-content: center; }
+    .top-bar .presenter-mini { display: none; }
+  }
+  @media (max-width: 600px) {
+    .grid-3, .grid-4, .ux-grid { grid-template-columns: 1fr; }
+    .top-bar { padding: 10px 16px; }
+    .nav-controls { padding: 8px 14px; gap: 10px; }
+    .key-hint { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="neural-bg"></canvas>
+<div class="gradient-orb orb-1"></div>
+<div class="gradient-orb orb-2"></div>
+<div class="gradient-orb orb-3"></div>
+
+<div class="presentation">
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="logo"><i class="fa-solid fa-atom"></i> AI CONTENT ENGINE</div>
+    <div class="presenter-mini"><i class="fa-solid fa-user" style="color:var(--accent);"></i> <span>Divyanshu Tiwari</span> &middot; AKS University, Satna</div>
+    <div class="slide-counter"><span id="currentSlide">01</span> / <span id="totalSlides">10</span></div>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:10%"></div></div>
+
+  <!-- Slides -->
+  <div class="slides-wrapper">
+
+    <!-- Slide 1: Title -->
+    <div class="slide active" data-slide="0">
+      <div class="slide-inner" style="display:flex;align-items:center;justify-content:space-between;gap:50px;">
+        <div style="flex:1;">
+          <div class="hero-tag anim-up anim-up-d1"><i class="fa-solid fa-bolt"></i> Creator Dashboard v3.0</div>
+          <h1 class="hero-title anim-up anim-up-d2">
+            <span class="line1">Next-Generation</span>
+            <span class="line2">AI Content Engine</span>
+          </h1>
+          <p class="slide-subtitle anim-up anim-up-d3">Empowering Creators with AI-Driven Tools</p>
+          <div class="hero-meta anim-up anim-up-d4">
+            <div class="hero-meta-item">
+              <span class="label">Presenter</span>
+              <span class="value">Divyanshu Tiwari</span>
+            </div>
+            <div class="hero-meta-item">
+              <span class="label">University</span>
+              <span class="value">AKS University, Satna</span>
+            </div>
+            <div class="hero-meta-item">
+              <span class="label">Academic Year</span>
+              <span class="value">2022 – 2026 (4th Year / 8th Sem)</span>
+            </div>
+            <div class="hero-meta-item">
+              <span class="label">Connect</span>
+              <span class="value">
+                <a href="https://www.linkedin.com/in/divyanshu-tiwari-2a2b47292" target="_blank" rel="noopener"><i class="fa-brands fa-linkedin"></i> LinkedIn</a> &nbsp;
+                <a href="https://github.com/divyanshusinghtiwari" target="_blank" rel="noopener"><i class="fa-brands fa-github"></i> GitHub</a>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="hero-3d-icon anim-up anim-up-d3">
+          <div class="ring"></div>
+          <div class="ring"></div>
+          <div class="ring"></div>
+          <div class="core"><i class="fa-solid fa-brain"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 2: Introduction -->
+    <div class="slide" data-slide="1">
+      <div class="slide-inner">
+        <h2 class="slide-title anim-up anim-up-d1">Introduction: What is AI Content Engine?</h2>
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <ul class="bullet-list">
+              <li class="bullet-cyan anim-up anim-up-d2">
+                <span class="bullet-icon"><i class="fa-solid fa-layer-group"></i></span>
+                <span>A centralized, all-in-one Artificial Intelligence platform for creators, marketers, and developers.</span>
+              </li>
+              <li class="bullet-green anim-up anim-up-d3">
+                <span class="bullet-icon"><i class="fa-solid fa-code"></i></span>
+                <span>Built using modern web technologies — React, Vite, Express, and Tailwind CSS for a glassy, premium feel.</span>
+              </li>
+              <li class="bullet-amber anim-up anim-up-d4">
+                <span class="bullet-icon"><i class="fa-solid fa-microchip"></i></span>
+                <span>Powered by the latest LLMs — Google Gemini 3.1 Pro / Flash and OpenAI for unmatched output quality.</span>
+              </li>
+              <li class="bullet-cyan anim-up anim-up-d5">
+                <span class="bullet-icon"><i class="fa-solid fa-clock"></i></span>
+                <span>Saves hours of manual work by generating high-quality text, images, and brand assets instantly.</span>
+              </li>
+            </ul>
+          </div>
+          <div class="anim-up anim-up-d4" style="display:flex;flex-direction:column;gap:16px;">
+            <div class="neon-card" style="flex:1;display:flex;flex-direction:column;justify-content:center;">
+              <div style="font-size:12px;color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:16px;">
+                <i class="fa-solid fa-chart-line"></i> Platform at a Glance
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;">
+                <div>
+                  <div style="font-family:'Orbitron';font-size:28px;font-weight:900;color:var(--accent);">8+</div>
+                  <div style="font-size:12px;color:var(--muted);">AI Tools</div>
+                </div>
+                <div>
+                  <div style="font-family:'Orbitron';font-size:28px;font-weight:900;color:var(--accent2);">2</div>
+                  <div style="font-size:12px;color:var(--muted);">AI Engines</div>
+                </div>
+                <div>
+                  <div style="font-family:'Orbitron';font-size:28px;font-weight:900;color:var(--accent3);">&lt;3s</div>
+                  <div style="font-size:12px;color:var(--muted);">Avg. Response</div>
+                </div>
+                <div>
+                  <div style="font-family:'Orbitron';font-size:28px;font-weight:900;color:#ff66cc;">100%</div>
+                  <div style="font-size:12px;color:var(--muted);">Client-Side</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 3: Problem vs Solution -->
+    <div class="slide" data-slide="2">
+      <div class="slide-inner">
+        <h2 class="slide-title anim-up anim-up-d1">The Problem vs. Our Solution</h2>
+        <div class="vs-container anim-up anim-up-d2" style="margin-top:8px;">
+          <div class="vs-side">
+            <div class="vs-side-title vs-problem"><i class="fa-solid fa-triangle-exclamation"></i> Problem</div>
+            <ul class="bullet-list">
+              <li class="bullet-red">
+                <span class="bullet-icon"><i class="fa-solid fa-hourglass-half"></i></span>
+                <span>Creating content takes too much time — writing, designing, editing, iterating.</span>
+              </li>
+              <li class="bullet-red">
+                <span class="bullet-icon"><i class="fa-solid fa-coins"></i></span>
+                <span>Hiring freelancers or agencies is expensive and slow to iterate.</span>
+              </li>
+              <li class="bullet-red">
+                <span class="bullet-icon"><i class="fa-solid fa-face-tired"></i></span>
+                <span>Lack of inspiration or chronic "writer's block" stalls production.</span>
+              </li>
+            </ul>
+          </div>
+          <div class="vs-divider">
+            <div class="vs-badge">VS</div>
+          </div>
+          <div class="vs-side">
+            <div class="vs-side-title vs-solution"><i class="fa-solid fa-check-circle"></i> Solution</div>
+            <ul class="bullet-list">
+              <li class="bullet-green">
+                <span class="bullet-icon"><i class="fa-solid fa-bolt"></i></span>
+                <span><strong style="color:var(--accent2)">Speed:</strong> Generates content in seconds, not hours.</span>
+              </li>
+              <li class="bullet-green">
+                <span class="bullet-icon"><i class="fa-solid fa-piggy-bank"></i></span>
+                <span><strong style="color:var(--accent2)">Cost-Effective:</strong> One platform replaces multiple paid subscriptions.</span>
+              </li>
+              <li class="bullet-green">
+                <span class="bullet-icon"><i class="fa-solid fa-robot"></i></span>
+                <span><strong style="color:var(--accent2)">Always Available:</strong> AI doesn't sleep; instant ideas on demand.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 4: Architecture -->
+    <div class="slide" data-slide="3">
+      <div class="slide-inner">
+        <h2 class="slide-title anim-up anim-up-d1">Core Architecture & Technologies</h2>
+        <div class="flowchart anim-up anim-up-d2" style="margin-bottom:28px;">
+          <div class="flow-node">
+            <div class="fn-icon" style="color:var(--accent)"><i class="fa-solid fa-desktop"></i></div>
+            <div class="fn-label">User Interface</div>
+            <div class="fn-sub">React 19 + Tailwind</div>
+          </div>
+          <div class="flow-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+          <div class="flow-node">
+            <div class="fn-icon" style="color:var(--accent2)"><i class="fa-solid fa-server"></i></div>
+            <div class="fn-label">Express Backend</div>
+            <div class="fn-sub">Node.js API</div>
+          </div>
+          <div class="flow-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+          <div class="flow-node">
+            <div class="fn-icon" style="color:var(--accent3)"><i class="fa-solid fa-brain"></i></div>
+            <div class="fn-label">AI Engine</div>
+            <div class="fn-sub">Gemini + OpenAI</div>
+          </div>
+          <div class="flow-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+          <div class="flow-node">
+            <div class="fn-icon" style="color:#ff66cc"><i class="fa-solid fa-database"></i></div>
+            <div class="fn-label">Firebase DB</div>
+            <div class="fn-sub">Auth + History</div>
+          </div>
+        </div>
+        <div class="grid-4 anim-up anim-up-d3">
+          <div class="neon-card" style="text-align:center;">
+            <i class="fa-brands fa-react" style="font-size:30px;color:#61dafb;margin-bottom:8px;display:block;"></i>
+            <div style="font-size:13px;font-weight:700;color:var(--fg);">React 19</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">Component UI</div>
+          </div>
+          <div class="neon-card" style="text-align:center;">
+            <i class="fa-solid fa-wind" style="font-size:30px;color:#38bdf8;margin-bottom:8px;display:block;"></i>
+            <div style="font-size:13px;font-weight:700;color:var(--fg);">Tailwind CSS</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">Glassy UI</div>
+          </div>
+          <div class="neon-card" style="text-align:center;">
+            <i class="fa-solid fa-wand-magic-sparkles" style="font-size:30px;color:#a855f7;margin-bottom:8px;display:block;"></i>
+            <div style="font-size:13px;font-weight:700;color:var(--fg);">Framer Motion</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">3D Animations</div>
+          </div>
+          <div class="neon-card" style="text-align:center;">
+            <i class="fa-brands fa-node-js" style="font-size:30px;color:#68a063;margin-bottom:8px;display:block;"></i>
+            <div style="font-size:13px;font-weight:700;color:var(--fg);">Node.js</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px;">Express API</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;" class="anim-up anim-up-d4">
+          <span class="tech-badge"><i class="fa-brands fa-google" style="color:#4285f4;"></i> Google Firebase</span>
+          <span class="tech-badge"><i class="fa-solid fa-gem" style="color:var(--accent);"></i> Gemini 3.1 Pro</span>
+          <span class="tech-badge"><i class="fa-solid fa-bolt" style="color:var(--accent3);"></i> Gemini Flash</span>
+          <span class="tech-badge"><i class="fa-solid fa-robot" style="color:#10a37f;"></i> OpenAI GPT</span>
+          <span class="tech-badge"><i class="fa-solid fa-shield-halved" style="color:#ff5555;"></i> Google Auth</span>
+          <span class="tech-badge"><i class="fa-solid fa-fire" style="color:#ffaa00;"></i> Vite Build</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 5: Feature Showcase Part 1 -->
+    <div class="slide" data-slide="4">
+      <div class="slide-inner">
+        <h2 class="slide-title anim-up anim-up-d1">Diverse AI Tools in One Place</h2>
+        <p class="slide-subtitle anim-up anim-up-d2" style="margin-bottom:24px;">Part 1: Text Generation & Professional Tools</p>
+        <div class="grid-4">
+          <div class="feature-card anim-up anim-up-d3">
+            <div class="fc-icon fc-cyan"><i class="fa-solid fa-lightbulb"></i></div>
+            <div class="fc-title">Business Idea Generator</div>
+            <div class="fc-desc">Input skills & budget, get complete business plans with market analysis.</div>
+          </div>
+          <div class="feature-card anim-up anim-up-d4">
+            <div class="fc-icon fc-green"><i class="fa-solid fa-pen-nib"></i></div>
+            <div class="fc-title">Blog Writer & SEO Expert</div>
+            <div class="fc-desc">Full, SEO-optimized articles based on keywords and specific tones.</div>
+          </div>
+          <div class="feature-card anim-up anim-up-d5">
+            <div class="fc-icon fc-amber"><i class="fa-solid fa-arrows-rotate"></i></div>
+            <div class="fc-title">Content Rewriter</div>
+            <div class="fc-desc">Transform existing content into Professional, Creative, or Casual tones.</div>
+          </div>
+          <div class="feature-card anim-up anim-up-d6">
+            <div class="fc-icon fc-pink"><i class="fa-solid fa-file-lines"></i></div>
+            <div class="fc-title">Resume Builder</div>
+            <div class="fc-desc">Generate professional, high-impact resumes tailored to target roles.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 6: Visuals & Branding -->
+    <div class="slide" data-slide="5">
+      <div class="slide-inner">
+        <h2 class="slide-title anim-up anim-up-d1">Visuals & Branding Tools</h2>
+        <p class="slide-subtitle anim-up anim-up-d2" style="margin-bottom:24px;">Part 2: Creative & Conversational AI</p>
+        <div class="grid-2">
+          <div class="grid-2" style="gap:14px;">
+            <div class="feature-card anim-up anim-up-d3">
+              <div class="fc-icon fc-teal"><i class="fa-solid fa-comments"></i></div>
+              <div class="fc-title">Advanced AI Chat</div>
+              <div class="fc-desc">Direct chat using Gemini 3.1 Pro & Flash for general queries and deep research.</div>
+            </div>
+            <div class="feature-card anim-up anim-up-d4">
+              <div class="fc-icon fc-purple"><i class="fa-solid fa-image"></i></div>
+              <div class="fc-title">Image Generator</div>
+              <div class="fc-desc">Text-to-image capabilities powered by deep learning models for stunning visuals.</div>
+            </div>
+            <div class="feature-card anim-up anim-up-d5">
+              <div class="fc-icon fc-orange"><i class="fa-solid fa-shapes"></i></div>
+              <div class="fc-title">Logo Generator</div>
+              <div class="fc-desc">Create professional vector-style brand logos instantly from text descriptions.</div>
+            </div>
+            <div class="feature-card anim-up anim-up-d6">
+              <div class="fc-icon fc-red"><i class="fa-solid fa-quote-left"></i></div>
+              <div class="fc-title">Slogan Generator</div>
+              <div class="fc-desc">Catchy and memorable taglines for marketing campaigns and brand identity.</div>
+            </div>
+          </div>
+          <div class="anim-up anim-up-d4" style="display:flex;align-items:center;justify-content:center;">
+            <div class="neon-card" style="width:100%;text-align:center;padding:36px 24px;">
+              <div style="font-size:56px;margin-bottom:18px;animation:corePulse 3s ease-in-out infinite;">
+                <i class="fa-solid fa-palette" style="background:linear-gradient(135deg,var(--accent),var(--accent2),var(--accent3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;"></i>
+              </div>
+              <div style="font-family:'Orbitron';font-size:18px;font-weight:900;color:var(--fg);margin-bottom:10px;">From Text to Brand</div>
+              <div style="font-size:13px;color:var(--muted);line-height:1.7;max-width:300px;margin:0 auto;">
+                Generate logos, images, and slogans — all from a single text prompt. No design skills needed.
+              </div>
+              <div style="display:flex;gap:8px;justify-content:center;margin-top:18px;flex-wrap:wrap;">
+                <span class="tech-badge"><i class="fa-solid fa-check" style="color:var(--accent2);"></i> Text-to-Image</span>
+                <span class="tech-badge"><i class="fa-solid fa-check" style="color:var(--accent2);"></i> Logo Design</span>
+                <span class="tech-badge"><i class="fa-solid fa-check" style="color:var(--accent2);"></i> Slogans</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 7: How It Works -->
+    <div class="slide" data-slide="6">
+      <div class="slide-inner">
+        <h2 class="slide-title anim-up anim-up-d1">How It Works: Step-by-Step</h2>
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <div class="step-row anim-up anim-up-d2">
+              <div class="step-num sn-1">1</div>
+              <div class="step-content">
+                <div class="step-label">Authenticate</div>
+                <div class="step-desc">User logs in securely via Google Authentication (Firebase).</div>
+              </div>
+            </div>
+            <div class="step-row anim-up anim-up-d3">
+              <div class="step-num sn-2">2</div>
+              <div class="step-content">
+                <div class="step-label">Select Tool</div>
+                <div class="step-desc">Chooses a specific AI tool from the 3D interactive dashboard.</div>
+              </div>
+            </div>
+            <div class="step-row anim-up anim-up-d4">
+              <div class="step-num sn-3">3</div>
+              <div class="step-content">
+                <div class="step-label">Input Data</div>
+                <div class="step-desc">Enters a simple prompt or fills out structured fields (Company Name, Tone, Keywords).</div>
+              </div>
+            </div>
+            <div class="step-row anim-up anim-up-d5">
+              <div class="step-num sn-4">4</div>
+              <div class="step-content">
+                <div class="step-label">Processing</div>
+                <div class="step-desc">Node.js backend communicates securely with the Google/OpenAI API.</div>
+              </div>
+            </div>
+            <div class="step-row anim-up anim-up-d6">
+              <div class="step-num sn-5">5</div>
+              <div class="step-content">
+                <div class="step-label">Delivery & Storage</div>
+                <div class="step-desc">Results displayed instantly, credits deducted, draft auto-saved to Firebase History.</div>
+              </div>
+            </div>
+          </div>
+          <div class="anim-up anim-up-d4" style="display:flex;align-items:center;justify-content:center;">
+            <div class="neon-card" style="width:100%;padding:28px;">
+              <div style="text-align:center;margin-bottom:20px;">
+                <i class="fa-solid fa-diagram-project" style="font-size:36px;color:var(--accent);"></i>
+                <div style="font-family:'Orbitron';font-size:15px;font-weight:700;color:var(--fg);margin-top:10px;">Request Lifecycle</div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:0;">
+                <div style="display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);">
+                  <span style="width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0;"></span>
+                  <span style="font-size:13px;color:var(--fg);">User submits prompt</span>
+                  <span style="margin-left:auto;font-size:11px;color:var(--muted);">0ms</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);">
+                  <span style="width:8px;height:8px;border-radius:50%;background:var(--accent2);flex-shrink:0;"></span>
+                  <span style="font-size:13px;color:var(--fg);">Express validates & routes</span>
+                  <span style="margin-left:auto;font-size:11px;color:var(--muted);">~50ms</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);">
+                  <span style="width:8px;height:8px;border-radius:50%;background:var(--accent3);flex-shrink:0;"></span>
+                  <span style="font-size:13px;color:var(--fg);">LLM generates content</span>
+                  <span style="margin-left:auto;font-size:11px;color:var(--muted);">~1.5s</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);">
+                  <span style="width:8px;height:8px;border-radius:50%;background:#ff66cc;flex-shrink:0;"></span>
+                  <span style="font-size:13px;color:var(--fg);">Credits deducted</span>
+                  <span style="margin-left:auto;font-size:11px;color:var(--muted);">~10ms</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px;padding:9px 0;">
+                  <span style="width:8px;height:8px;border-radius:50%;background:#00ccb4;flex-shrink:0;"></span>
+                  <span style="font-size:13px;color:var(--fg);">Saved to Firebase & delivered</span>
+                  <span style="margin-left:auto;font-size:11px;color:var(--muted);">~100ms</span>
+                </div>
+              </div>
+              <div style="text-align:center;margin-top:14px;padding:10px;background:rgba(0,255,136,0.06);border-radius:8px;border:1px solid rgba(0,255,136,0.15);">
+                <span style="font-family:'Orbitron';font-size:22px;font-weight:900;color:var(--accent2);">&lt; 2s</span>
+                <span style="font-size:12px;color:var(--muted);margin-left:8px;">Total End-to-End</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 8: UX & Design -->
+    <div class="slide" data-slide="7">
+      <div class="slide-inner">
+        <h2 class="slide-title anim-up anim-up-d1">Immersive User Experience</h2>
+        <div class="ux-grid anim-up anim-up-d2" style="margin-top:8px;">
+          <div class="ux-card span-2">
+            <div class="ux-icon" style="color:var(--accent);"><i class="fa-solid fa-table-cells-large"></i></div>
+            <div class="ux-title">Bento Grid Interface</div>
+            <div class="ux-desc">Clean, organized layout inspired by Apple's design language. Real-time analytics, credit balance, and recent history all visible at a glance without overwhelming the user.</div>
+          </div>
+          <div class="ux-card">
+            <div class="ux-icon" style="color:var(--accent2);"><i class="fa-solid fa-cube"></i></div>
+            <div class="ux-title">3D Animations</div>
+            <div class="ux-desc">Interactive cards that tilt on hover using Framer Motion perspective transforms.</div>
+          </div>
+          <div class="ux-card">
+            <div class="ux-icon" style="color:var(--accent3);"><i class="fa-solid fa-coins"></i></div>
+            <div class="ux-title">Credit System</div>
+            <div class="ux-desc">Built-in token economy tracking usage and preventing abuse.</div>
+          </div>
+          <div class="ux-card">
+            <div class="ux-icon" style="color:#ff66cc;"><i class="fa-solid fa-tower-broadcast"></i></div>
+            <div class="ux-title">Live Feed</div>
+            <div class="ux-desc">Real-time visibility of community activity and system updates.</div>
+          </div>
+          <div class="ux-card span-2">
+            <div class="ux-icon" style="color:#00ccb4;"><i class="fa-solid fa-moon"></i></div>
+            <div class="ux-title">Dark-First Design Philosophy</div>
+            <div class="ux-desc">Every element — from neon glow borders to glassmorphism cards to subtle gradient orbs — is crafted for a premium dark theme experience. Light text on deep backgrounds ensures readability, while accent colors guide attention to interactive elements.</div>
+          </div>
+          <div class="ux-card">
+            <div class="ux-icon" style="color:#ff5555;"><i class="fa-solid fa-mobile-screen"></i></div>
+            <div class="ux-title">Fully Responsive</div>
+            <div class="ux-desc">Optimized layouts for desktop, tablet, and mobile screens.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 9: Future Scope -->
+    <div class="slide" data-slide="8">
+      <div class="slide-inner">
+        <h2 class="slide-title anim-up anim-up-d1">Future Expandability</h2>
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <div class="roadmap-item anim-up anim-up-d2">
+              <div class="roadmap-dot rd-1"><i class="fa-solid fa-microphone"></i></div>
+              <div class="roadmap-content">
+                <div class="rc-title">Voice / Audio Generation</div>
+                <div class="rc-desc">Full Text-to-Speech integration with multiple voice profiles, accents, and emotional tones for podcast-ready audio.</div>
+              </div>
+            </div>
+            <div class="roadmap-item anim-up anim-up-d3">
+              <div class="roadmap-dot rd-2"><i class="fa-solid fa-video"></i></div>
+              <div class="roadmap-content">
+                <div class="rc-title">Video Generation</div>
+                <div class="rc-desc">AI-powered video creation from text scripts — complete with transitions, stock footage matching, and subtitle overlays.</div>
+              </div>
+            </div>
+            <div class="roadmap-item anim-up anim-up-d4">
+              <div class="roadmap-dot rd-3"><i class="fa-solid fa-credit-card"></i></div>
+              <div class="roadmap-content">
+                <div class="rc-title">Payment Gateway (Stripe)</div>
+                <div class="rc-desc">Pro subscription tiers and credit refill system for sustainable monetization and scaling.</div>
+              </div>
+            </div>
+            <div class="roadmap-item anim-up anim-up-d5">
+              <div class="roadmap-dot rd-4"><i class="fa-solid fa-file-export"></i></div>
+              <div class="roadmap-content">
+                <div class="rc-title">Export Features</div>
+                <div class="rc-desc">One-click export to PDF, Word document, or direct publish to WordPress and social media platforms.</div>
+              </div>
+            </div>
+          </div>
+          <div class="anim-up anim-up-d3" style="display:flex;align-items:center;justify-content:center;">
+            <div class="neon-card" style="width:100%;text-align:center;padding:32px;">
+              <div style="font-size:50px;margin-bottom:18px;">
+                <i class="fa-solid fa-rocket" style="color:var(--accent3);"></i>
+              </div>
+              <div style="font-family:'Orbitron';font-size:18px;font-weight:900;color:var(--fg);margin-bottom:14px;">Roadmap Vision</div>
+              <div style="font-size:13px;color:var(--muted);line-height:1.8;max-width:320px;margin:0 auto 22px;">
+                From a content generator to a complete creative studio — our roadmap transforms this platform into an indispensable tool for every digital creator.
+              </div>
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                <div style="display:flex;align-items:center;gap:10px;justify-content:center;">
+                  <span style="font-size:12px;color:var(--accent);font-weight:600;">Q3 2025</span>
+                  <div style="flex:1;max-width:110px;height:4px;background:rgba(0,240,255,0.15);border-radius:2px;overflow:hidden;">
+                    <div style="width:90%;height:100%;background:var(--accent);border-radius:2px;"></div>
+                  </div>
+                  <span style="font-size:11px;color:var(--muted);">Voice</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;justify-content:center;">
+                  <span style="font-size:12px;color:var(--accent2);font-weight:600;">Q4 2025</span>
+                  <div style="flex:1;max-width:110px;height:4px;background:rgba(0,255,136,0.15);border-radius:2px;overflow:hidden;">
+                    <div style="width:60%;height:100%;background:var(--accent2);border-radius:2px;"></div>
+                  </div>
+                  <span style="font-size:11px;color:var(--muted);">Video</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;justify-content:center;">
+                  <span style="font-size:12px;color:var(--accent3);font-weight:600;">Q1 2026</span>
+                  <div style="flex:1;max-width:110px;height:4px;background:rgba(255,170,0,0.15);border-radius:2px;overflow:hidden;">
+                    <div style="width:30%;height:100%;background:var(--accent3);border-radius:2px;"></div>
+                  </div>
+                  <span style="font-size:11px;color:var(--muted);">Payments</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;justify-content:center;">
+                  <span style="font-size:12px;color:#ff66cc;font-weight:600;">Q2 2026</span>
+                  <div style="flex:1;max-width:110px;height:4px;background:rgba(255,102,204,0.15);border-radius:2px;overflow:hidden;">
+                    <div style="width:10%;height:100%;background:#ff66cc;border-radius:2px;"></div>
+                  </div>
+                  <span style="font-size:11px;color:var(--muted);">Export</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 10: Conclusion -->
+    <div class="slide" data-slide="9">
+      <div class="slide-inner" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;">
+        <div class="conclusion-box anim-up anim-up-d1" style="width:100%;max-width:780px;">
+          <div class="cb-icon"><i class="fa-solid fa-atom"></i></div>
+          <div class="cb-thanks">Thank You!</div>
+          <p class="cb-text">
+            This AI Content Engine is a scalable, modern, and highly interactive application designed to revolutionize digital content creation. By combining cutting-edge LLMs with a premium dark-themed UI, it empowers creators to produce professional-grade content in seconds — replacing hours of manual effort with a single click.
+          </p>
+          <div class="cb-qa"><i class="fa-solid fa-circle-question"></i> Any Questions?</div>
+        </div>
+
+        <!-- Presenter Card -->
+        <div class="presenter-card anim-up anim-up-d3" style="width:100%;max-width:780px;">
+          <div class="presenter-avatar">DT</div>
+          <div class="presenter-info">
+            <div class="pi-name">Divyanshu Tiwari</div>
+            <div class="pi-role">B.Tech Student &middot; 4th Year / 8th Semester</div>
+            <div class="pi-details">
+              <span class="pi-detail-tag"><i class="fa-solid fa-building-columns"></i> AKS University, Satna</span>
+              <span class="pi-detail-tag"><i class="fa-solid fa-calendar"></i> 2022 – 2026</span>
+              <span class="pi-detail-tag"><i class="fa-solid fa-graduation-cap"></i> Bachelor of Technology</span>
+            </div>
+            <div class="pi-links">
+              <a href="https://www.linkedin.com/in/divyanshu-tiwari-2a2b47292" target="_blank" rel="noopener" class="pi-link-btn pi-linkedin">
+                <i class="fa-brands fa-linkedin"></i> LinkedIn Profile
+              </a>
+              <a href="https://github.com/divyanshusinghtiwari" target="_blank" rel="noopener" class="pi-link-btn pi-github">
+                <i class="fa-brands fa-github"></i> GitHub Repos
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Navigation -->
+<div class="key-hint">
+  <span><kbd>&larr;</kbd> Previous</span>
+  <span><kbd>&rarr;</kbd> Next</span>
+  <span><kbd>F</kbd> Fullscreen</span>
+</div>
+<nav class="nav-controls" aria-label="Slide navigation">
+  <button class="nav-btn" id="prevBtn" aria-label="Previous slide" disabled><i class="fa-solid fa-chevron-left"></i></button>
+  <div class="nav-dots" id="navDots"></div>
+  <button class="nav-btn" id="nextBtn" aria-label="Next slide"><i class="fa-solid fa-chevron-right"></i></button>
+</nav>
+
+<script>
+/* Neural Network Background */
+const canvas = document.getElementById('neural-bg');
+const ctx = canvas.getContext('2d');
+let particles = [];
+const PARTICLE_COUNT = 70;
+const CONNECTION_DIST = 150;
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+class Particle {
+  constructor() {
+    this.x = Math.random() * canvas.width;
+    this.y = Math.random() * canvas.height;
+    this.vx = (Math.random() - 0.5) * 0.4;
+    this.vy = (Math.random() - 0.5) * 0.4;
+    this.radius = Math.random() * 1.5 + 0.5;
+    const colors = ['0,240,255', '0,255,136', '255,170,0'];
+    this.color = colors[Math.floor(Math.random() * colors.length)];
+    this.alpha = Math.random() * 0.5 + 0.2;
+  }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+    if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, Math.max(0.1, this.radius), 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${this.color},${this.alpha})`;
+    ctx.fill();
+  }
+}
+
+for (let i = 0; i < PARTICLE_COUNT; i++) particles.push(new Particle());
+
+function animateNeural() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < CONNECTION_DIST) {
+        const opacity = (1 - dist / CONNECTION_DIST) * 0.15;
+        ctx.beginPath();
+        ctx.moveTo(particles[i].x, particles[i].y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.strokeStyle = `rgba(0,240,255,${opacity})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+    }
+  }
+  particles.forEach(p => { p.update(); p.draw(); });
+  requestAnimationFrame(animateNeural);
+}
+animateNeural();
+
+/* Slide Navigation */
+const slides = document.querySelectorAll('.slide');
+const totalSlides = slides.length;
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const navDotsContainer = document.getElementById('navDots');
+const currentSlideEl = document.getElementById('currentSlide');
+const totalSlidesEl = document.getElementById('totalSlides');
+const progressFill = document.getElementById('progressFill');
+
+let currentSlide = 0;
+let isTransitioning = false;
+
+totalSlidesEl.textContent = totalSlides;
+
+for (let i = 0; i < totalSlides; i++) {
+  const dot = document.createElement('button');
+  dot.classList.add('nav-dot');
+  if (i === 0) dot.classList.add('active');
+  dot.setAttribute('aria-label', `Go to slide ${i + 1}`);
+  dot.addEventListener('click', () => goToSlide(i));
+  navDotsContainer.appendChild(dot);
+}
+
+function updateUI() {
+  slides.forEach((slide, i) => {
+    slide.classList.remove('active', 'exit-left');
+    if (i === currentSlide) slide.classList.add('active');
+    else if (i < currentSlide) slide.classList.add('exit-left');
+  });
+  const dots = navDotsContainer.querySelectorAll('.nav-dot');
+  dots.forEach((dot, i) => dot.classList.toggle('active', i === currentSlide));
+  currentSlideEl.textContent = String(currentSlide + 1).padStart(2, '0');
+  progressFill.style.width = ((currentSlide + 1) / totalSlides * 100) + '%';
+  prevBtn.disabled = currentSlide === 0;
+  nextBtn.disabled = currentSlide === totalSlides - 1;
+}
+
+function goToSlide(index) {
+  if (isTransitioning || index === currentSlide || index < 0 || index >= totalSlides) return;
+  isTransitioning = true;
+  currentSlide = index;
+  updateUI();
+  setTimeout(() => { isTransitioning = false; }, 600);
+}
+
+prevBtn.addEventListener('click', () => goToSlide(currentSlide - 1));
+nextBtn.addEventListener('click', () => goToSlide(currentSlide + 1));
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
+    e.preventDefault(); goToSlide(currentSlide + 1);
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+    e.preventDefault(); goToSlide(currentSlide - 1);
+  } else if (e.key === 'f' || e.key === 'F') {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen();
+  } else if (e.key === 'Home') { e.preventDefault(); goToSlide(0); }
+  else if (e.key === 'End') { e.preventDefault(); goToSlide(totalSlides - 1); }
+});
+
+/* Touch Swipe */
+let touchStartX = 0, touchStartY = 0;
+document.addEventListener('touchstart', (e) => {
+  touchStartX = e.changedTouches[0].screenX;
+  touchStartY = e.changedTouches[0].screenY;
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  const dx = e.changedTouches[0].screenX - touchStartX;
+  const dy = e.changedTouches[0].screenY - touchStartY;
+  if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
+    if (dx < 0) goToSlide(currentSlide + 1);
+    else goToSlide(currentSlide - 1);
+  }
+}, { passive: true });
+
+updateUI();
+</script>
+</body>
+</html>
